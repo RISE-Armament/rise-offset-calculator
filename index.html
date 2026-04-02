@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RISE Armament — Offset Calculation Tool</title>
+<style>
+  :root {
+    --rise-red: #B81419;
+    --rise-red-dark: #8E0F14;
+    --near-black: #222222;
+    --deep-gray: #444444;
+    --gray: #808285;
+    --mid-gray: #D1D3D4;
+    --light-gray: #E6E7E8;
+    --white: #FFFFFF;
+    --input-bg: #F0F7FA;
+    --input-border: #A0C4D8;
+    --calc-bg: #E8F5E9;
+    --calc-text: #1B5E20;
+    --warn-bg: #FFF3E0;
+    --warn-text: #E65100;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+    --radius: 6px;
+    --radius-lg: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+    background: #F5F5F6;
+    color: var(--near-black);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ─── Top Banner ─── */
+  .top-bar {
+    background: var(--rise-red);
+    color: var(--white);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow-md);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .top-bar h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; }
+  .top-bar .subtitle { font-size: 12px; opacity: 0.85; font-weight: 400; }
+  .top-bar .doc-ref { font-size: 11px; opacity: 0.7; text-align: right; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px 24px 48px; }
+
+  /* ─── Warning Banner ─── */
+  .calc-warning {
+    background: var(--warn-bg);
+    border: 1px solid #FFB74D;
+    border-left: 4px solid #F57C00;
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    color: var(--warn-text);
+    font-weight: 500;
+  }
+
+  /* ─── Cards ─── */
+  .card {
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .card-header {
+    background: var(--near-black);
+    color: var(--white);
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-header.red { background: var(--rise-red); }
+  .card-body { padding: 16px 20px; }
+
+  /* ─── Reference Info ─── */
+  .ref-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .ref-grid label {
+    font-size: 11px; font-weight: 600; color: var(--gray);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: block;
+  }
+  .ref-grid input {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--mid-gray);
+    border-radius: var(--radius); font-size: 14px; color: var(--near-black);
+    background: var(--white); transition: border-color 0.2s;
+  }
+  .ref-grid input:focus { outline: none; border-color: var(--rise-red); box-shadow: 0 0 0 2px rgba(184,20,25,0.15); }
+
+  /* ─── Constants ─── */
+  .constants-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .constant-box {
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    background: #FAFAFA; border: 1px solid var(--light-gray); border-radius: var(--radius);
+  }
+  .constant-box .label { font-size: 12px; color: var(--gray); flex: 1; }
+  .constant-box .value { font-size: 16px; font-weight: 700; color: var(--near-black); font-family: 'Consolas', 'Courier New', monospace; }
+  .constant-box .lock { font-size: 14px; opacity: 0.4; }
+
+  /* ─── Calculator Table ─── */
+  .calc-table-wrap { overflow-x: auto; }
+  table.calc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.calc-table th {
+    background: var(--rise-red); color: var(--white); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 6px;
+    text-align: center; white-space: nowrap;
+  }
+  table.calc-table td {
+    padding: 4px 4px; text-align: center; border-bottom: 1px solid var(--light-gray); vertical-align: middle;
+  }
+  table.calc-table tr:nth-child(even) td { background: #FAFAFA; }
+  table.calc-table tr:hover td { background: #F0F0F1; }
+  table.calc-table .reg-label {
+    font-weight: 600; color: var(--near-black); font-size: 12px;
+    text-align: left; padding-left: 10px; white-space: nowrap;
+  }
+
+  /* Input cells */
+  table.calc-table input.cell-input {
+    width: 100%; min-width: 80px; padding: 6px 4px;
+    border: 1.5px solid var(--input-border); border-radius: 4px;
+    background: var(--input-bg); color: #0D47A1; font-weight: 600;
+    font-size: 13px; font-family: 'Consolas', 'Courier New', monospace;
+    text-align: right; transition: all 0.2s;
+  }
+  table.calc-table input.cell-input:focus {
+    outline: none; border-color: #1565C0;
+    box-shadow: 0 0 0 2px rgba(21,101,192,0.2); background: #E3F2FD;
+  }
+  table.calc-table input.cell-input::placeholder { color: #90CAF9; font-weight: 400; font-size: 11px; }
+
+  /* Calculated cells */
+  .calc-val {
+    font-family: 'Consolas', 'Courier New', monospace; font-weight: 600;
+    color: var(--calc-text); font-size: 13px; background: var(--calc-bg);
+    border-radius: 4px; padding: 6px 6px; min-width: 90px; display: inline-block;
+  }
+  .calc-val.empty { background: transparent; color: var(--mid-gray); }
+
+  /* G-code cell */
+  .gcode-cell {
+    font-family: 'Consolas', 'Courier New', monospace; font-size: 11px;
+    color: var(--near-black); text-align: left; padding-left: 8px !important;
+    white-space: nowrap; cursor: pointer; position: relative;
+  }
+  .gcode-cell:hover { color: var(--rise-red); }
+  .gcode-cell .copy-hint {
+    display: none; position: absolute; top: -24px; left: 50%; transform: translateX(-50%);
+    background: var(--near-black); color: var(--white); padding: 2px 8px;
+    border-radius: 4px; font-size: 10px; white-space: nowrap;
+  }
+  .gcode-cell:hover .copy-hint { display: block; }
+
+  /* Row controls */
+  .row-remove {
+    background: none; border: none; color: var(--mid-gray); cursor: pointer;
+    font-size: 16px; padding: 2px 6px; border-radius: 4px; transition: all 0.15s;
+    line-height: 1;
+  }
+  .row-remove:hover { color: var(--rise-red); background: var(--light-gray); }
+
+  /* Add row button */
+  .add-row-bar {
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px; border-top: 1px dashed var(--mid-gray); cursor: pointer;
+    color: var(--gray); font-size: 13px; font-weight: 500;
+    transition: all 0.15s; gap: 6px; user-select: none;
+  }
+  .add-row-bar:hover { background: var(--light-gray); color: var(--rise-red); }
+  .add-row-bar .plus-icon {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid currentColor;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700; line-height: 1;
+  }
+
+  /* ─── Buttons ─── */
+  .gcode-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border: none; border-radius: var(--radius);
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-primary { background: var(--rise-red); color: var(--white); }
+  .btn-primary:hover { background: var(--rise-red-dark); }
+  .btn-secondary { background: var(--light-gray); color: var(--near-black); }
+  .btn-secondary:hover { background: var(--mid-gray); }
+
+  /* ─── Legend ─── */
+  .legend {
+    display: flex; gap: 20px; flex-wrap: wrap; font-size: 12px;
+    padding: 4px 4px 0; color: var(--gray);
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.1); }
+
+  /* ─── Notes ─── */
+  .notes-area {
+    width: 100%; min-height: 60px; padding: 10px; border: 1px solid var(--mid-gray);
+    border-radius: var(--radius); font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px; resize: vertical; color: var(--near-black);
+  }
+  .notes-area:focus { outline: none; border-color: var(--rise-red); }
+
+  /* ─── Formula Reference ─── */
+  .formula-ref {
+    font-family: 'Consolas', 'Courier New', monospace; font-size: 12px;
+    line-height: 2; color: var(--deep-gray); padding: 12px 16px;
+    background: #FAFAFA; border-radius: var(--radius); border: 1px solid var(--light-gray);
+  }
+
+  /* ─── Toast ─── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--near-black);
+    color: var(--white); padding: 10px 20px; border-radius: var(--radius);
+    font-size: 13px; font-weight: 500; box-shadow: var(--shadow-lg);
+    transform: translateY(80px); opacity: 0; transition: all 0.3s ease; z-index: 1000;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 768px) {
+    .ref-grid { grid-template-columns: repeat(2, 1fr); }
+    .constants-row { grid-template-columns: 1fr; }
+    .top-bar { padding: 10px 16px; }
+    .top-bar h1 { font-size: 15px; }
+    .container { padding: 16px 12px; }
+  }
+  @media print {
+    .top-bar { position: relative; }
+    .btn, .calc-warning, .toast, .add-row-bar, .row-remove { display: none; }
+    .card { box-shadow: none; border: 1px solid var(--mid-gray); }
+    body { background: white; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <h1>RISE Armament &mdash; Offset Calculation Tool</h1>
+    <div class="subtitle">B-Axis Rotation Calculator &nbsp;|&nbsp; Makino A51NX MMC</div>
+  </div>
+  <div class="doc-ref">SOP-MMC-001<br>All values in inches &amp; degrees</div>
+</div>
+
+<div class="container">
+
+  <div class="calc-warning">
+    This is a calculator &mdash; not a record. Values are not saved. Use the Offset Verification Record form for documentation.
+  </div>
+
+  <!-- Reference Info -->
+  <div class="card">
+    <div class="card-header">Reference Information</div>
+    <div class="card-body">
+      <div class="ref-grid">
+        <div><label>Pallet #</label><input type="text" id="pallet" placeholder="e.g. 24"></div>
+        <div><label>Fixture ID</label><input type="text" id="fixture" placeholder="e.g. RZPS TMB 24"></div>
+        <div><label>Date</label><input type="date" id="calcDate"></div>
+        <div><label>Operator</label><input type="text" id="operator" placeholder="Name"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Machine Constants -->
+  <div class="card">
+    <div class="card-header">Machine Constants</div>
+    <div class="card-body">
+      <div class="constants-row">
+        <div class="constant-box">
+          <div class="label">Haimer Effective Gauge Length</div>
+          <div class="value">6.5000"</div>
+          <div class="lock" title="Locked — update only when Haimer is recalibrated">&#x1F512;</div>
+        </div>
+        <div class="constant-box">
+          <div class="label">Pallet Center Z (machine coord.)</div>
+          <div class="value">-29.1339"</div>
+          <div class="lock" title="Locked — fixed constant for all RISE A51NX machines">&#x1F512;</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:var(--input-bg);border-color:var(--input-border)"></div> Blue = Input (you type)
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:var(--calc-bg);border-color:#A5D6A7"></div> Green = Calculated
+    </div>
+    <div class="legend-item" style="margin-left:auto;font-style:italic;">
+      B0 Z (disp.) = raw machine display &mdash; tool length is subtracted automatically
+    </div>
+  </div>
+
+  <!-- Calculator Table -->
+  <div class="card">
+    <div class="card-header red">Offset Calculator</div>
+    <div class="card-body">
+      <div style="margin-bottom:10px;display:flex;align-items:center;gap:12px;">
+        <label style="font-weight:600;font-size:13px;color:var(--deep-gray);">Offset Mode:</label>
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;">
+          <input type="radio" name="offsetMode" value="standard" checked onchange="switchMode()"> Standard (G54–G59)
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;">
+          <input type="radio" name="offsetMode" value="expanded" onchange="switchMode()"> Expanded (G54.1 Pn)
+        </label>
+      </div>
+      <div class="calc-table-wrap">
+        <table class="calc-table" id="calcTable">
+          <thead>
+            <tr>
+              <th style="width:36px"></th>
+              <th style="width:90px">Register</th>
+              <th style="width:80px">B Angle*</th>
+              <th style="width:105px">B0 Meas. X</th>
+              <th style="width:105px">B0 Meas. Y</th>
+              <th style="width:105px">B0 Z (disp.)</th>
+              <th style="width:100px">Calc. X</th>
+              <th style="width:100px">Calc. Y</th>
+              <th style="width:100px">Calc. Z</th>
+              <th>G-Code Output Line</th>
+            </tr>
+          </thead>
+          <tbody id="calcBody"></tbody>
+        </table>
+      </div>
+      <div class="add-row-bar" onclick="addRow()" title="Add another register row">
+        <span class="plus-icon">+</span> Add Register
+      </div>
+      <div style="margin-top:6px;font-size:11px;color:var(--gray);font-style:italic;">
+        *B Angle = the B value from the offset file comment, e.g. "(B240)" &rarr; enter 240. &nbsp;|&nbsp; Y is unaffected by B-axis rotation.
+      </div>
+      <div class="gcode-actions">
+        <button class="btn btn-primary" onclick="copyAllGcode()">&#x1F4CB; Copy All G-Code Lines</button>
+        <button class="btn btn-secondary" onclick="clearAll()">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes -->
+  <div class="card">
+    <div class="card-header">Notes</div>
+    <div class="card-body">
+      <textarea class="notes-area" placeholder="Enter any notes about this measurement session..."></textarea>
+    </div>
+  </div>
+
+  <!-- Formula Reference -->
+  <div class="card">
+    <div class="card-header">Formula Reference</div>
+    <div class="card-body">
+      <div class="formula-ref">
+        Z<sub>comp</sub> = Z<sub>display</sub> &minus; EGL <span style="color:var(--gray)">&nbsp;&nbsp;(raw display minus Haimer effective gauge length)</span><br>
+        X<sub>B</sub> = X<sub>B0</sub> &middot; cos(B) &minus; (Z<sub>comp</sub> &minus; Z<sub>c</sub>) &middot; sin(B) <span style="color:var(--gray)">&nbsp;&nbsp;where Z<sub>c</sub> = &minus;29.1339"</span><br>
+        Z<sub>B</sub> = X<sub>B0</sub> &middot; sin(B) + (Z<sub>comp</sub> &minus; Z<sub>c</sub>) &middot; cos(B) + Z<sub>c</sub><br>
+        Y<sub>B</sub> = Y<sub>B0</sub> <span style="color:var(--gray)">&nbsp;&nbsp;(Y is vertical &mdash; unaffected by B-axis rotation)</span><br>
+        <br>
+        <span style="color:var(--gray)">B-axis center of rotation: X = 0.0", Z = &minus;29.1339" &nbsp;|&nbsp; A51NX spec p.12 &nbsp;|&nbsp; Verified against MAS offset files</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EGL = 6.5;
+const Zc = -29.1339;
+
+// Register naming sequences
+const stdRegs = [
+  { label: 'P1 (G54)', p: 1, g: 'G54' },
+  { label: 'P2 (G55)', p: 2, g: 'G55' },
+  { label: 'P3 (G56)', p: 3, g: 'G56' },
+  { label: 'P4 (G57)', p: 4, g: 'G57' },
+  { label: 'P5 (G58)', p: 5, g: 'G58' },
+  { label: 'P6 (G59)', p: 6, g: 'G59' },
+];
+
+let rowCount = 0;
+
+function getOffsetMode() {
+  return document.querySelector('input[name="offsetMode"]:checked').value;
+}
+
+function getRegInfo(index) {
+  if (getOffsetMode() === 'standard') {
+    return index < 6 ? stdRegs[index] : null;
+  }
+  // Expanded: G54.1 P1, P2, P3, ...
+  const p = index + 1;
+  return { label: 'G54.1 P' + p, p: p, g: 'G54.1P' + p };
+}
+
+function switchMode() {
+  // Clear all rows and reset
+  const tbody = document.getElementById('calcBody');
+  tbody.innerHTML = '';
+  rowCount = 0;
+  addRow();
+  updateAddButton();
+}
+
+function updateAddButton() {
+  const addBar = document.querySelector('.add-row-bar');
+  const rows = document.querySelectorAll('#calcBody tr').length;
+  if (getOffsetMode() === 'standard' && rows >= 6) {
+    addBar.style.display = 'none';
+  } else {
+    addBar.style.display = '';
+  }
+}
+
+function calcOffsets(x, y, z_disp, b_deg) {
+  const z_comp = z_disp - EGL;
+  const B = b_deg * Math.PI / 180;
+  const cosB = Math.cos(B);
+  const sinB = Math.sin(B);
+  const dz = z_comp - Zc;
+  return {
+    x: x * cosB - dz * sinB,
+    y: y,
+    z: x * sinB + dz * cosB + Zc,
+  };
+}
+
+function addRow() {
+  const displayIdx = document.querySelectorAll('#calcBody tr').length;
+  const reg = getRegInfo(displayIdx);
+  if (!reg) return; // Standard mode limit reached
+  const idx = rowCount;
+  rowCount++;
+
+  // Get values from the last existing row (if any) to copy X, Y, Z down
+  let prevX = '', prevY = '', prevZ = '';
+  const existingRows = document.querySelectorAll('#calcBody tr');
+  if (existingRows.length > 0) {
+    const lastRow = existingRows[existingRows.length - 1];
+    const lastIdx = lastRow.id.replace('row_', '');
+    prevX = document.getElementById('x_' + lastIdx).value;
+    prevY = document.getElementById('y_' + lastIdx).value;
+    prevZ = document.getElementById('z_' + lastIdx).value;
+  }
+
+  const tbody = document.getElementById('calcBody');
+  const tr = document.createElement('tr');
+  tr.id = 'row_' + idx;
+  tr.dataset.idx = idx;
+
+  tr.innerHTML = `
+    <td><button class="row-remove" onclick="removeRow(${idx})" title="Remove this row">&times;</button></td>
+    <td class="reg-label" id="reg_${idx}">${reg.label}</td>
+    <td><input class="cell-input" id="b_${idx}" placeholder="0.0" inputmode="decimal"></td>
+    <td><input class="cell-input" id="x_${idx}" placeholder="0.00000" inputmode="decimal" value="${prevX}"></td>
+    <td><input class="cell-input" id="y_${idx}" placeholder="0.00000" inputmode="decimal" value="${prevY}"></td>
+    <td><input class="cell-input" id="z_${idx}" placeholder="disp. value" inputmode="decimal" value="${prevZ}"></td>
+    <td><span class="calc-val empty" id="cx_${idx}">&mdash;</span></td>
+    <td><span class="calc-val empty" id="cy_${idx}">&mdash;</span></td>
+    <td><span class="calc-val empty" id="cz_${idx}">&mdash;</span></td>
+    <td class="gcode-cell" id="gc_${idx}" onclick="copyGcode(this)" title="Click to copy">&mdash;<span class="copy-hint">Click to copy</span></td>
+  `;
+
+  tbody.appendChild(tr);
+
+  // Bind live recalc on inputs
+  ['b_','x_','y_','z_'].forEach(f => {
+    document.getElementById(f + idx).addEventListener('input', () => recalcRow(idx));
+  });
+
+  // Focus the B angle input of the new row
+  document.getElementById('b_' + idx).focus();
+  updateAddButton();
+}
+
+function removeRow(idx) {
+  const row = document.getElementById('row_' + idx);
+  if (row) row.remove();
+  renumberRows();
+  updateAddButton();
+}
+
+function renumberRows() {
+  const rows = document.querySelectorAll('#calcBody tr');
+  rows.forEach((tr, i) => {
+    const reg = getRegInfo(i);
+    if (!reg) return;
+    const regEl = tr.querySelector('.reg-label');
+    if (regEl) regEl.textContent = reg.label;
+    tr.dataset.displayIdx = i;
+  });
+  recalcAllRows(); // Update G-code lines with correct register labels
+}
+
+function recalcRow(idx) {
+  const bVal = parseFloat(document.getElementById('b_' + idx).value);
+  const xVal = parseFloat(document.getElementById('x_' + idx).value);
+  const yVal = parseFloat(document.getElementById('y_' + idx).value);
+  const zVal = parseFloat(document.getElementById('z_' + idx).value);
+
+  const cxEl = document.getElementById('cx_' + idx);
+  const cyEl = document.getElementById('cy_' + idx);
+  const czEl = document.getElementById('cz_' + idx);
+  const gcEl = document.getElementById('gc_' + idx);
+
+  if (isNaN(bVal) || isNaN(xVal) || isNaN(zVal)) {
+    cxEl.textContent = '\u2014'; cxEl.className = 'calc-val empty';
+    cyEl.textContent = '\u2014'; cyEl.className = 'calc-val empty';
+    czEl.textContent = '\u2014'; czEl.className = 'calc-val empty';
+    gcEl.innerHTML = '\u2014<span class="copy-hint">Click to copy</span>';
+    return;
+  }
+
+  const y = isNaN(yVal) ? 0 : yVal;
+  const r = calcOffsets(xVal, y, zVal, bVal);
+
+  cxEl.textContent = r.x.toFixed(5); cxEl.className = 'calc-val';
+  cyEl.textContent = r.y.toFixed(5); cyEl.className = 'calc-val';
+  czEl.textContent = r.z.toFixed(5); czEl.className = 'calc-val';
+
+  // G-Code — determine P number from row's display position
+  const row = document.getElementById('row_' + idx);
+  const allRows = Array.from(document.querySelectorAll('#calcBody tr'));
+  const displayIdx = allRows.indexOf(row);
+  const reg = getRegInfo(displayIdx);
+
+  const bComment = bVal < 0 ? '(-B' + Math.abs(bVal) + ')' : '(B' + bVal + ')';
+  const lCode = getOffsetMode() === 'standard' ? 'L2' : 'L20';
+  gcEl.innerHTML = `G90G10${lCode}P${reg.p}X${r.x.toFixed(5)}Y${r.y.toFixed(5)}Z${r.z.toFixed(5)}B0.0 ${bComment}(${reg.g})<span class="copy-hint">Click to copy</span>`;
+}
+
+function recalcAllRows() {
+  document.querySelectorAll('#calcBody tr').forEach(tr => {
+    const idx = parseInt(tr.id.replace('row_', ''));
+    recalcRow(idx);
+  });
+}
+
+function copyGcode(el) {
+  const text = el.textContent.replace('Click to copy', '').trim();
+  if (text === '\u2014') return;
+  navigator.clipboard.writeText(text).then(() => showToast('G-Code line copied'));
+}
+
+function copyAllGcode() {
+  const rows = document.querySelectorAll('#calcBody tr');
+  const lines = [];
+  rows.forEach(tr => {
+    const idx = tr.id.replace('row_', '');
+    const gc = document.getElementById('gc_' + idx);
+    const text = gc.textContent.replace('Click to copy', '').trim();
+    if (text !== '\u2014') lines.push(text);
+  });
+  if (lines.length === 0) { showToast('No G-Code lines to copy'); return; }
+  const full = '%\n\nO7998\n\n' + lines.join('\n') + '\nM99\n \n\n%';
+  navigator.clipboard.writeText(full).then(() => showToast(lines.length + ' G-Code lines copied as complete offset file'));
+}
+
+function clearAll() {
+  document.querySelectorAll('#calcBody tr').forEach(tr => {
+    const idx = tr.id.replace('row_', '');
+    ['b_','x_','y_','z_'].forEach(f => { document.getElementById(f + idx).value = ''; });
+    recalcRow(parseInt(idx));
+  });
+  showToast('All values cleared');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// Init
+document.getElementById('calcDate').valueAsDate = new Date();
+addRow(); // Start with one row
+</script>
+</body>
+</html>
